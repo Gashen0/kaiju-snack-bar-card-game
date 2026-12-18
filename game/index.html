@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaiju Snack Bar — a monster card duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #0b2530; }
+  body { font-family: "Arial Black", "Segoe UI", system-ui, sans-serif; color: #fff8ea; }
+  #fit { position: fixed; inset: 0; display: grid; place-items: center;
+         background: radial-gradient(1100px 620px at 50% 30%, #175263 0%, #0b2530 70%); }
+  #stage { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden;
+           border-radius: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.55);
+           background: linear-gradient(180deg, #123c4a 0%, #0f4c4c 46%, #7a3b22 46.2%, #93502c 100%); }
+  .screen { position: absolute; inset: 0; display: none; }
+  .screen.on { display: block; }
+
+  /* night-market dressing shared by every screen */
+  .awning { position: absolute; top: 0; left: 0; right: 0; height: 44px; z-index: 30;
+    background: repeating-linear-gradient(90deg, #ff4d3d 0 64px, #fff3d6 64px 128px);
+    border-bottom: 5px solid #22303c; }
+  .awning::after { content: ""; position: absolute; left: 0; right: 0; top: 44px; height: 18px;
+    background: radial-gradient(circle at 32px -4px, transparent 26px, #ff4d3d 27px);
+    background-size: 64px 18px; background-repeat: repeat-x; opacity: .0; }
+  .lights { position: absolute; top: 52px; left: 0; right: 0; height: 30px; z-index: 5; pointer-events: none;
+    background:
+      radial-gradient(circle 7px at 60px 14px, #ffd166 98%, transparent),
+      radial-gradient(circle 7px at 190px 22px, #ff7ab8 98%, transparent),
+      radial-gradient(circle 7px at 320px 12px, #6fd3ff 98%, transparent),
+      radial-gradient(circle 7px at 450px 22px, #b8d62e 98%, transparent),
+      radial-gradient(circle 7px at 580px 12px, #ffd166 98%, transparent),
+      radial-gradient(circle 7px at 710px 22px, #ff7ab8 98%, transparent),
+      radial-gradient(circle 7px at 840px 12px, #6fd3ff 98%, transparent),
+      radial-gradient(circle 7px at 970px 22px, #ffd166 98%, transparent),
+      radial-gradient(circle 7px at 1100px 12px, #b8d62e 98%, transparent),
+      radial-gradient(circle 7px at 1220px 20px, #ff7ab8 98%, transparent);
+    filter: drop-shadow(0 0 9px rgba(255,209,102,.95)); }
+  .counter { position: absolute; left: 0; right: 0; bottom: 0; height: 332px;
+    background: repeating-linear-gradient(90deg, #93502c 0 118px, #84471f 118px 122px),
+                linear-gradient(180deg, #a55a32, #7a3b22);
+    border-top: 8px solid #5d2c16; }
+  .counter::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 26px;
+    background: linear-gradient(180deg, rgba(255,220,170,.35), transparent); }
+
+  button { font-family: inherit; cursor: pointer; }
+  .btn { border: 4px solid #22303c; border-radius: 16px; padding: 14px 30px; font-size: 22px;
+         letter-spacing: .5px; color: #22303c; background: #ffd166;
+         box-shadow: 0 6px 0 #22303c; transition: transform .08s, box-shadow .08s; }
+  .btn:hover { transform: translateY(-2px) rotate(-.5deg); box-shadow: 0 8px 0 #22303c; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #22303c; }
+  .btn.primary { background: #ff4d3d; color: #fff8ea; font-size: 28px; padding: 16px 42px; }
+  .btn.ghost { background: #fff3d6; font-size: 17px; padding: 10px 20px; }
+  .btn:disabled { opacity: .45; cursor: default; transform: none; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 3px solid #22303c;
+              background: #fff3d6; color: #22303c; font-size: 19px; box-shadow: 0 4px 0 #22303c; }
+
+  /* ---------- title ---------- */
+  #screen-title .logo { position: absolute; left: 56px; top: 104px; width: 620px; z-index: 6; }
+  .kicker { display: inline-block; background: #ffd166; color: #22303c; border: 3px solid #22303c;
+            border-radius: 999px; padding: 5px 16px; font-size: 15px; letter-spacing: 2px;
+            transform: rotate(-2deg); box-shadow: 0 4px 0 #22303c; }
+  h1.logo-text { font-size: 104px; line-height: .92; letter-spacing: 1px; margin-top: 14px;
+    color: #fff8ea; text-shadow: 0 5px 0 #ff4d3d, 0 10px 0 #22303c, 0 16px 26px rgba(0,0,0,.4); }
+  h1.logo-text .snack { color: #ffd166; }
+  .tagline { margin-top: 18px; font-family: "Segoe UI", system-ui, sans-serif; font-weight: 700;
+             font-size: 21px; line-height: 1.35; color: #d9f4ee; width: 560px; }
+  .tagline b { color: #ffd166; }
+  .title-actions { position: absolute; left: 56px; top: 512px; display: flex; gap: 16px; align-items: center; z-index: 6; }
+  .title-mascot { position: absolute; right: 150px; top: 84px; width: 340px; z-index: 4;
+                  filter: drop-shadow(0 18px 18px rgba(0,0,0,.35)); animation: bob 2.6s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-12px) rotate(1deg); } }
+  .title-fan { position: absolute; right: 52px; top: 348px; width: 440px; height: 240px; z-index: 5; }
+  .title-fan .card { position: absolute; width: 150px; height: 212px; }
+  .rivals-strip { position: absolute; left: 56px; right: 56px; bottom: 22px; z-index: 6;
+    display: flex; gap: 12px; align-items: stretch; }
+  .rival-chip { flex: 1; background: rgba(11,37,48,.72); border: 3px solid rgba(255,243,214,.5);
+    border-radius: 14px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
+  .rival-chip .mini { width: 46px; height: 46px; flex: none; }
+  .rival-chip .mini svg { width: 100%; height: 100%; }
+  .rival-chip .rname { font-size: 13.5px; line-height: 1.15; }
+  .rival-chip .rstop { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 700;
+                       font-size: 12px; color: #ffd166; }
+  .best-line { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 800; color: #ffe9b8; font-size: 15px; }
+
+  /* ---------- cards ---------- */
+  .card { position: relative; width: 158px; height: 224px; border-radius: 16px; flex: none;
+    background: linear-gradient(180deg, #fffaf0, #ffedcb); color: #22303c;
+    border: 4px solid #22303c; box-shadow: 0 10px 18px rgba(0,0,0,.35);
+    padding: 8px 9px; text-align: left; transition: transform .14s ease, box-shadow .14s ease; }
+  .card .cost { position: absolute; top: -13px; left: -11px; width: 42px; height: 42px; z-index: 3;
+    background: #35b6e8; border: 4px solid #22303c; border-radius: 50% 50% 50% 6px;
+    transform: rotate(-45deg); display: grid; place-items: center; }
+  .card .cost span { transform: rotate(45deg); font-size: 21px; color: #fff; text-shadow: 0 2px 0 #17617f; }
+  .card .flavour { position: absolute; top: 7px; right: 7px; z-index: 3; border: 3px solid #22303c;
+    border-radius: 999px; padding: 2px 9px; font-size: 11.5px; letter-spacing: .6px; color: #fff; }
+  .card .art { height: 96px; border-radius: 11px; border: 3px solid #22303c; overflow: hidden;
+    display: grid; place-items: center; }
+  .card .art svg { width: 92px; height: 92px; }
+  .card .cname { display: block; font-size: 15.5px; line-height: 1.08; margin-top: 7px; min-height: 34px; }
+  .card .ctext { display: block; font-family: "Segoe UI", system-ui, sans-serif; font-weight: 700; font-size: 12px;
+                 line-height: 1.25; color: #4b5b66; padding-right: 46px; }
+  .card .dmg { position: absolute; right: 7px; bottom: 6px; width: 46px; height: 46px; border-radius: 50%;
+    background: #ff4d3d; border: 4px solid #22303c; color: #fff; display: grid; place-items: center;
+    font-size: 22px; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+  .card .rarity { position: absolute; left: 10px; bottom: 9px; font-size: 10.5px; letter-spacing: 1.4px; color: #9a7b4f; }
+  .card.craved { outline: 5px solid #ffd60a; outline-offset: 2px; }
+  .card.craved::after { content: "CRAVED +50%"; position: absolute; top: 34px; right: -8px; z-index: 4;
+    background: #ffd60a; border: 3px solid #22303c; border-radius: 8px; padding: 2px 7px;
+    font-size: 11px; transform: rotate(6deg); }
+  button.card { font-family: inherit; }
+  button.card.playable:hover, button.card.playable:focus-visible {
+    transform: translateY(-34px) rotate(-1.2deg) scale(1.06); z-index: 20;
+    box-shadow: 0 26px 30px rgba(0,0,0,.45); outline: none; }
+  button.card.unaffordable { filter: saturate(.35) brightness(.82); }
+  button.card.unaffordable:hover { transform: translateY(-8px); }
+  .card.dealing { animation: deal .45s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes deal { from { transform: translate(340px,-190px) rotate(16deg) scale(.6); opacity: 0; } }
+
+  /* ---------- battle ---------- */
+  .topbar { position: absolute; top: 56px; left: 22px; right: 22px; z-index: 12;
+            display: flex; align-items: center; gap: 14px; }
+  .map-nodes { display: flex; align-items: center; gap: 0; background: rgba(11,37,48,.7);
+               border: 3px solid rgba(255,243,214,.55); border-radius: 999px; padding: 6px 14px; }
+  .node { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #22303c; display: grid;
+          place-items: center; font-size: 14px; background: #5b7a86; color: #fff; }
+  .node.done { background: #57a639; }
+  .node.now { background: #ffd166; color: #22303c; transform: scale(1.22); box-shadow: 0 0 0 4px rgba(255,209,102,.45); }
+  .node-link { width: 26px; height: 5px; background: rgba(255,243,214,.6); }
+  .topbar .spacer { flex: 1; }
+  .pill { background: rgba(11,37,48,.78); border: 3px solid rgba(255,243,214,.55); border-radius: 999px;
+          padding: 7px 16px; font-size: 15px; letter-spacing: .5px; }
+  .pill b { color: #ffd166; }
+
+  .rival-panel { position: absolute; left: 22px; top: 106px; width: 286px; z-index: 8; text-align: center; }
+  .rival-art { width: 190px; margin: 0 auto; filter: drop-shadow(0 14px 14px rgba(0,0,0,.4)); }
+  .rival-art svg { width: 100%; height: auto; display: block; }
+  .rival-art.hurt { animation: hurt .38s ease; }
+  @keyframes hurt { 25% { transform: translateX(-13px) rotate(-4deg); } 55% { transform: translateX(11px) rotate(3deg); } }
+  .name-plate { display: inline-block; background: #fff3d6; color: #22303c; border: 4px solid #22303c;
+    border-radius: 13px; padding: 5px 18px 7px; font-size: 21px; box-shadow: 0 5px 0 #22303c;
+    transform: rotate(-1.4deg); margin-top: -8px; position: relative; z-index: 2; }
+  .hpbar { margin: 12px auto 0; width: 262px; height: 30px; background: rgba(11,37,48,.8);
+           border: 4px solid #22303c; border-radius: 999px; overflow: hidden; position: relative; }
+  .hpbar .fill { height: 100%; background: linear-gradient(90deg, #ff4d3d, #ff9f1c); transition: width .45s ease; }
+  .hpbar .hptext { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px;
+                   text-shadow: 0 2px 0 rgba(0,0,0,.55); }
+  .badges { margin-top: 9px; display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
+  .badge { border: 3px solid #22303c; border-radius: 999px; padding: 4px 13px; font-size: 14px;
+           background: #fff3d6; color: #22303c; box-shadow: 0 3px 0 #22303c; }
+  .badge.intent { background: #ff4d3d; color: #fff; font-size: 16px; }
+  .badge.intent.safe { background: #2ec4b6; }
+  .badge.craving { color: #fff; }
+  .badge.shell { background: #aee9ff; }
+
+  .opp-hand { position: absolute; top: 102px; left: 468px; transform: translateX(-50%); z-index: 6;
+              display: flex; }
+  .opp-hand .back { width: 64px; margin: 0 -13px; filter: drop-shadow(0 8px 8px rgba(0,0,0,.4)); }
+  .opp-hand .back svg { width: 100%; height: auto; display: block; }
+  .opp-label { position: absolute; top: 200px; left: 468px; transform: translateX(-50%); z-index: 6;
+    font-family: "Segoe UI", system-ui, sans-serif; font-weight: 800; font-size: 13px;
+    letter-spacing: 2px; color: #bfe8dd; }
+
+  .serve-zone { position: absolute; left: 706px; top: 262px; transform: translateX(-50%); z-index: 7;
+                width: 480px; text-align: center; }
+  .plate { width: 300px; height: 74px; margin: 0 auto; border-radius: 50%;
+           background: radial-gradient(ellipse at 50% 38%, #ffffff 0 46%, #d9e6ea 62%, #93aeb8 100%);
+           border: 5px solid #22303c; box-shadow: 0 12px 20px rgba(0,0,0,.35); position: relative; }
+  .plate .served { position: absolute; left: 50%; top: -118px; transform: translateX(-50%) rotate(-4deg);
+                   width: 104px; height: 148px; }
+  .plate .served .card { width: 104px; height: 148px; padding: 6px; }
+  .plate .served .art { height: 58px; } .plate .served .art svg { width: 54px; height: 54px; }
+  .plate .served .cname { font-size: 12px; min-height: 26px; }
+  .plate .served .ctext, .plate .served .rarity { display: none; }
+  .plate .served .dmg { width: 36px; height: 36px; font-size: 17px; }
+  .chain-meter { margin-top: 14px; display: inline-flex; align-items: center; gap: 10px;
+    background: rgba(11,37,48,.82); border: 3px solid #ffd166; border-radius: 999px; padding: 6px 18px; }
+  .chain-meter .flames { font-size: 19px; letter-spacing: 3px; color: #ffd166; }
+  .chain-meter .chain-text { font-size: 16px; }
+  .chain-meter.hot { background: #a11f14; border-color: #ffd60a; animation: pulse .5s ease infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+  .log-line { margin-top: 10px; font-family: "Segoe UI", system-ui, sans-serif; font-weight: 800;
+              font-size: 16.5px; color: #fff3d6; text-shadow: 0 2px 3px rgba(0,0,0,.6); min-height: 22px; }
+
+  .player-panel { position: absolute; left: 22px; bottom: 22px; width: 240px; z-index: 9;
+    background: rgba(11,37,48,.82); border: 4px solid #22303c; border-radius: 18px; padding: 12px 14px;
+    box-shadow: 0 8px 0 rgba(0,0,0,.35); }
+  .player-row { display: flex; align-items: center; gap: 12px; }
+  .player-art { width: 74px; flex: none; } .player-art svg { width: 100%; height: auto; display: block; }
+  .player-name { font-size: 17px; line-height: 1.1; }
+  .player-sub { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 700; font-size: 12.5px; color: #bfe8dd; }
+  .player-hp { margin-top: 9px; height: 26px; }
+  .player-hp .fill { background: linear-gradient(90deg, #57a639, #b8d62e); }
+  .steam-row { margin-top: 10px; display: flex; align-items: center; gap: 7px; font-size: 14px; }
+  .pip { width: 24px; height: 24px; border-radius: 50% 50% 50% 5px; transform: rotate(-45deg);
+         border: 3px solid #22303c; background: #33505c; }
+  .pip.full { background: #35b6e8; box-shadow: 0 0 10px rgba(53,182,232,.9); }
+  .armour-line { margin-left: auto; font-size: 14px; color: #aee9ff; white-space: nowrap; }
+
+  .hand { position: absolute; left: 668px; bottom: 14px; transform: translateX(-50%); z-index: 10;
+          display: flex; gap: 10px; }
+  .hand .card { width: 148px; height: 216px; }
+  .piles { position: absolute; right: 26px; bottom: 26px; z-index: 9; display: flex; gap: 14px; align-items: flex-end; }
+  .pile { text-align: center; font-size: 12.5px; letter-spacing: 1px; }
+  .pile .stack { width: 76px; height: 106px; border-radius: 11px; border: 4px solid #22303c;
+    background: #173f4d; display: grid; place-items: center; font-size: 27px; color: #ffd166;
+    box-shadow: 5px 5px 0 rgba(0,0,0,.35); margin-bottom: 6px; }
+  .pile.discard .stack { background: #fff3d6; color: #22303c; transform: rotate(5deg); }
+  #end-turn { position: absolute; right: 30px; top: 300px; z-index: 11; }
+
+  .float-num { position: absolute; z-index: 40; font-size: 40px; pointer-events: none;
+    text-shadow: 0 3px 0 #22303c, 0 6px 14px rgba(0,0,0,.5); animation: floatUp 1.05s ease-out both; }
+  @keyframes floatUp { from { transform: translateY(8px) scale(.7); opacity: 0; }
+                       18% { opacity: 1; transform: translateY(-6px) scale(1.15); }
+                       to { transform: translateY(-72px) scale(1); opacity: 0; } }
+  .shake { animation: stageShake .34s ease; }
+  @keyframes stageShake { 25% { transform: translate(7px,-4px); } 55% { transform: translate(-6px,3px); } 80% { transform: translate(3px,-2px); } }
+  .particle { position: absolute; z-index: 39; border-radius: 50%; pointer-events: none; }
+
+  .coach { position: absolute; left: 50%; bottom: 258px; transform: translateX(-50%); z-index: 25;
+    background: #fff3d6; color: #22303c; border: 4px solid #22303c; border-radius: 16px;
+    padding: 12px 22px; font-family: "Segoe UI", system-ui, sans-serif; font-weight: 800; font-size: 17px;
+    box-shadow: 0 7px 0 #22303c; max-width: 760px; text-align: center; }
+  .coach b { color: #d63a2a; }
+
+  /* ---------- end screens ---------- */
+  .end-left { position: absolute; left: 56px; top: 78px; width: 500px; z-index: 6; text-align: center; }
+  .end-art { width: 238px; margin: 0 auto; filter: drop-shadow(0 16px 16px rgba(0,0,0,.4)); }
+  .end-art svg { width: 100%; height: auto; display: block; }
+  .end-title { font-size: 64px; line-height: .95; margin-top: 6px;
+    text-shadow: 0 5px 0 #ff4d3d, 0 9px 0 #22303c, 0 14px 24px rgba(0,0,0,.4); }
+  .end-title.defeat { text-shadow: 0 5px 0 #4361ee, 0 9px 0 #22303c, 0 14px 24px rgba(0,0,0,.4); }
+  .stars { font-size: 38px; letter-spacing: 10px; color: #ffd60a; text-shadow: 0 3px 0 #22303c; margin-top: 8px; }
+  .stars .dim { color: rgba(255,243,214,.35); }
+  .end-sub { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 700; font-size: 18px;
+             color: #d9f4ee; margin-top: 10px; line-height: 1.4; }
+  .stat-row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+  .stat { background: rgba(11,37,48,.8); border: 3px solid rgba(255,243,214,.55); border-radius: 14px;
+          padding: 9px 16px; min-width: 118px; }
+  .stat .v { font-size: 27px; color: #ffd166; }
+  .stat .k { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 800; font-size: 11.5px;
+             letter-spacing: 1.4px; color: #bfe8dd; }
+  .draft-zone { position: absolute; right: 48px; top: 100px; width: 612px; z-index: 6; text-align: center; }
+  .draft-title { font-size: 30px; text-shadow: 0 3px 0 #22303c; }
+  .draft-sub { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 700; color: #ffe9b8;
+               font-size: 16px; margin: 6px 0 30px; }
+  .draft-cards { display: flex; gap: 18px; justify-content: center; }
+  .draft-cards .card { width: 176px; height: 250px; }
+  .draft-cards .card .art { height: 112px; } .draft-cards .card .art svg { width: 106px; height: 106px; }
+  .draft-cards button.card:hover { transform: translateY(-16px) rotate(-1.4deg) scale(1.05); z-index: 5; }
+  .draft-cards button.card.picked { outline: 6px solid #57a639; outline-offset: 3px; transform: translateY(-16px) scale(1.06); }
+  .end-actions { margin-top: 26px; display: flex; gap: 14px; justify-content: center; }
+  .end-map { margin-top: 14px; display: flex; justify-content: center; }
+
+  /* ---------- help overlay ---------- */
+  #help { position: absolute; inset: 0; z-index: 50; display: none; place-items: center;
+          background: rgba(6,24,32,.72); }
+  #help.on { display: grid; }
+  .help-card { width: 820px; background: #fff8ea; color: #22303c; border: 5px solid #22303c;
+    border-radius: 22px; padding: 30px 38px; box-shadow: 0 12px 0 #22303c; }
+  .help-card h2 { font-size: 34px; margin-bottom: 14px; }
+  .help-card p, .help-card li { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 650;
+    font-size: 17px; line-height: 1.5; }
+  .help-card ul { margin: 10px 0 16px 22px; }
+  .help-card b { color: #d63a2a; }
+</style>
+</head>
+<body>
+<div id="fit"><div id="stage">
+  <div class="counter"></div>
+  <div class="lights"></div>
+  <div class="awning"></div>
+
+  <!-- TITLE -->
+  <section class="screen" id="screen-title">
+    <div class="logo">
+      <span class="kicker">A MONSTER CARD DUEL · 5 RIVALS · 1 STALL</span>
+      <h1 class="logo-text">KAIJU<br><span class="snack">SNACK</span> BAR</h1>
+      <p class="tagline">Feed the monster. Out-cook five rival chefs with
+        <b>flavour chains</b>, read their <b>intent</b>, and serve what they
+        <b>crave</b> for +50% damage.</p>
+    </div>
+    <div class="title-mascot" id="title-mascot"></div>
+    <div class="title-fan" id="title-fan"></div>
+    <div class="title-actions">
+      <button class="btn primary" id="btn-start">▶ OPEN THE STALL</button>
+      <button class="btn ghost" id="btn-help">HOW TO PLAY</button>
+      <span class="best-line" id="best-line"></span>
+    </div>
+    <div class="rivals-strip" id="rivals-strip"></div>
+  </section>
+
+  <!-- BATTLE -->
+  <section class="screen" id="screen-battle">
+    <div class="topbar">
+      <div class="map-nodes" id="map-nodes"></div>
+      <span class="pill" id="turn-pill">TURN <b>1</b></span>
+      <span class="pill" id="score-pill">SCORE <b>0</b></span>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="btn-mute" title="Sound (M)">♪</button>
+      <button class="icon-btn" id="btn-help2" title="Help (H)">?</button>
+    </div>
+
+    <div class="rival-panel">
+      <div class="rival-art" id="rival-art"></div>
+      <div class="name-plate" id="rival-name">RIVAL</div>
+      <div class="hpbar"><div class="fill" id="rival-hp-fill"></div><div class="hptext" id="rival-hp-text"></div></div>
+      <div class="badges">
+        <span class="badge intent" id="intent-badge"></span>
+        <span class="badge craving" id="craving-badge"></span>
+        <span class="badge shell" id="shell-badge" style="display:none"></span>
+      </div>
+    </div>
+
+    <div class="opp-hand" id="opp-hand"></div>
+    <div class="opp-label">RIVAL'S HAND</div>
+
+    <div class="serve-zone">
+      <div class="plate"><div class="served" id="served"></div></div>
+      <div class="chain-meter" id="chain-meter">
+        <span class="flames" id="chain-flames">○○○○</span>
+        <span class="chain-text" id="chain-text">CHAIN ×1 — same flavour again = +2 dmg</span>
+      </div>
+      <div class="log-line" id="log-line"></div>
+    </div>
+
+    <button class="btn primary" id="end-turn">END TURN ▸</button>
+
+    <div class="player-panel">
+      <div class="player-row">
+        <div class="player-art" id="player-art"></div>
+        <div>
+          <div class="player-name">YOU · CHEF MOCHI</div>
+          <div class="player-sub">Reputation is your life total</div>
+        </div>
+      </div>
+      <div class="hpbar player-hp"><div class="fill" id="player-hp-fill"></div><div class="hptext" id="player-hp-text"></div></div>
+      <div class="steam-row"><span>STEAM</span><span id="steam-pips" style="display:flex;gap:6px"></span>
+        <span class="armour-line" id="armour-line"></span></div>
+    </div>
+
+    <div class="hand" id="hand"></div>
+
+    <div class="piles">
+      <div class="pile"><div class="stack" id="deck-count">12</div>DECK</div>
+      <div class="pile discard"><div class="stack" id="discard-count">0</div>DISCARD</div>
+    </div>
+
+    <div class="coach" id="coach" style="display:none"></div>
+  </section>
+
+  <!-- END (victory + draft / defeat) -->
+  <section class="screen" id="screen-end">
+    <div class="end-left">
+      <div class="end-art" id="end-art"></div>
+      <div class="end-title" id="end-title">YOU WIN!</div>
+      <div class="stars" id="end-stars"></div>
+      <p class="end-sub" id="end-sub"></p>
+      <div class="stat-row" id="end-stats"></div>
+      <div class="end-map"><div class="map-nodes" id="end-map-nodes"></div></div>
+    </div>
+    <div class="draft-zone" id="draft-zone">
+      <div class="draft-title" id="draft-title">PICK 1 DISH FOR YOUR DECK</div>
+      <p class="draft-sub" id="draft-sub">It joins your deck for the next rival. Or skip for +6 reputation.</p>
+      <div class="draft-cards" id="draft-cards"></div>
+      <div class="end-actions" id="end-actions"></div>
+    </div>
+  </section>
+
+  <!-- HELP -->
+  <div id="help">
+    <div class="help-card">
+      <h2>How to run the stall</h2>
+      <p>You are Chef Mochi. Five monster chefs want your pitch. Serve dishes
+         from your hand to burn down their <b>reputation (HP)</b> before they chomp yours.</p>
+      <ul>
+        <li><b>Steam</b> is energy: 3 per turn. A card's blue drop is its cost. Click a card (or press 1–5) to serve it.</li>
+        <li><b>Craving:</b> each turn the rival craves one flavour — ▲ SPICY ● SWEET ◆ SOUR ■ UMAMI. Craved dishes deal <b>+50%</b>.</li>
+        <li><b>Chain:</b> serving the same flavour twice in a row adds <b>+2 damage</b>, three times +4, and so on. Switching flavour resets the chain.</li>
+        <li><b>Intent:</b> the red badge shows the rival's next move. Armour up before a CHOMP; burst before a GOBBLE heal.</li>
+        <li>Win a stop, <b>draft 1 new dish</b> into your deck, heal a little, and face the next chef. Beat Emperor Umami to own the night market.</li>
+      </ul>
+      <p>Keys: <b>1–5</b> serve · <b>Space</b> end turn · <b>H</b> help · <b>M</b> mute · <b>R</b> restart run</p>
+      <div style="margin-top:18px;text-align:center"><button class="btn" id="btn-close-help">BACK TO THE STALL</button></div>
+    </div>
+  </div>
+</div></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
